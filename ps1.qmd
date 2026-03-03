@@ -165,3 +165,26 @@ statsroundedcommuters[, -1] <- round(commuters_table[, -1], 2)
 knitr::kable(statsroundedcommuters,
              caption = "Table 2: Summary Statistics for Commuters Subset")
 ```
+
+Section 4 Histogram
+
+```{r}
+
+ggplot(commuters, aes(x = TRANTIME)) +
+  geom_histogram(binwidth = 5) +
+  labs(
+    title = "Distribution of Commute Times Among Employed Individuals",
+    x = "Commute Time (Minutes)",
+    y = "Number of People"
+  )
+```
+
+The distribution of the commute times is skewed to the right with most people commuting between 10 and 30 minutes. There is a long right tail that shows the people who have the longer commute times. The center of the distribution seems to be around 20 minutes which directly aligns with the median.
+
+Problem 3: The mean is 27.22 minutes while the median is 20 minutes. The mean is larger than the median which is reflected in the fact that the distribution is skewed to the right. This means that a small number of very long commute times are increasing the mean which matched the long right tail in the histogram.
+
+Problem 4: Saving the histogram
+
+```{r}
+ggsave("output/commute_histogram.png")
+```
