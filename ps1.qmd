@@ -9,19 +9,159 @@ editor: visual
 
 Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
 
-## Running Code
+## Section 2
 
-When you click the **Render** button a document will be generated that includes both content and the output of embedded code. You can embed code like this:
-
-```{r}
-1 + 1
-```
-
-You can add options to executable code like this
+Question 1: Loading tidyverse and read in ACS data
 
 ```{r}
-#| echo: false
-2 * 2
+library(tidyverse)
+acs <- read_csv("data/raw/acs2024.csv", show_col_types = FALSE)
 ```
 
-The `echo: false` option disables the printing of code (only output is displayed).
+Question 2
+
+The TRANTIME variable means the travel time to work in minutes. A value of 0 means that the person works from home (not required to travel to work).
+
+The PERWT variable means the persons weight. This represents exactly how many people in the U.S. population this person represents. It should be used when calculating population-level stats.
+
+Question 3: Creating new variables
+
+```{r}
+acs <- acs |>
+  mutate( 
+    female = ifelse(SEX == 2,1,0),
+    less_than_hs = if_else(EDUC <= 5, 1, 0),
+    hs_only = if_else(EDUC == 6, 1, 0),
+    some_college = if_else(EDUC %in% c(7, 8, 9), 1, 0),
+    college_only = if_else(EDUC == 10, 1, 0),
+    advanced_degree = if_else(EDUC == 11, 1, 0),
+    
+    employed = if_else(EMPSTAT == 1, 1, 0),
+    unemployed = if_else(EMPSTAT == 2, 1, 0),
+    not_in_labor_force = if_else(EMPSTAT == 3, 1, 0),
+    
+    TRANTIME = na_if(TRANTIME, 0),
+    INCTOT   = na_if(INCTOT, 9999999)
+    )
+
+```
+
+Question 4: If we were to treat N/A codes as real zeros, the summary statistics that I would be analyzing and displaying would be very bias in the sense that INCTOT uses 9999999 to indicate that the income is missing. If we were to average that in as real values that income would be very very high. In the same vein since TRANTIME uses 0 for people who do not commute, it would decrease the average commute time significantly.
+
+Question 5: Creating the Summary Statistics Table
+
+```{r}
+library(knitr)
+
+summary_table <- data.frame(
+  Variable = c("Age", "Female", "Less than High School", "High School Only",
+               "Some College", "College Only", "Advanced Degree", "Employed",
+               "Unemployed", "Not in Labor Force", "Commute Time (mins)", "Total Income ($)"),
+  N    = c(sum(!is.na(acs$AGE)),            sum(!is.na(acs$female)),
+           sum(!is.na(acs$less_than_hs)),   sum(!is.na(acs$hs_only)),
+           sum(!is.na(acs$some_college)),   sum(!is.na(acs$college_only)),
+           sum(!is.na(acs$advanced_degree)),sum(!is.na(acs$employed)),
+           sum(!is.na(acs$unemployed)),     sum(!is.na(acs$not_in_labor_force)),
+           sum(!is.na(acs$TRANTIME)),       sum(!is.na(acs$INCTOT))),
+  Mean = c(mean(acs$AGE),                  mean(acs$female),
+           mean(acs$less_than_hs),         mean(acs$hs_only),
+           mean(acs$some_college),         mean(acs$college_only),
+           mean(acs$advanced_degree),      mean(acs$employed),
+           mean(acs$unemployed),           mean(acs$not_in_labor_force),
+           mean(acs$TRANTIME, na.rm=TRUE), mean(acs$INCTOT, na.rm=TRUE)),
+  SD   = c(sd(acs$AGE),                    sd(acs$female),
+           sd(acs$less_than_hs),           sd(acs$hs_only),
+           sd(acs$some_college),           sd(acs$college_only),
+           sd(acs$advanced_degree),        sd(acs$employed),
+           sd(acs$unemployed),             sd(acs$not_in_labor_force),
+           sd(acs$TRANTIME, na.rm=TRUE),   sd(acs$INCTOT, na.rm=TRUE)),
+  Min  = c(min(acs$AGE),                   min(acs$female),
+           min(acs$less_than_hs),          min(acs$hs_only),
+           min(acs$some_college),          min(acs$college_only),
+           min(acs$advanced_degree),       min(acs$employed),
+           min(acs$unemployed),            min(acs$not_in_labor_force),
+           min(acs$TRANTIME, na.rm=TRUE),  min(acs$INCTOT, na.rm=TRUE)),
+  Max  = c(max(acs$AGE),                   max(acs$female),
+           max(acs$less_than_hs),          max(acs$hs_only),
+           max(acs$some_college),          max(acs$college_only),
+           max(acs$advanced_degree),       max(acs$employed),
+           max(acs$unemployed),            max(acs$not_in_labor_force),
+           max(acs$TRANTIME, na.rm=TRUE),  max(acs$INCTOT, na.rm=TRUE))
+) 
+
+stats_rounded <- summary_table
+stats_rounded[, -1] <- round(summary_table[, -1], 2)
+
+knitr::kable(stats_rounded,
+             caption = "Table 1: Summary Statistics for 2024 ACS Sample")
+
+```
+
+Problem 6: The maximum commute time to me is actually very high for a daily commute, even if you were to be in a city with efficient public transportation. 195 minutes equates to about 3 hours and a half hours almost which is way higher than I would ever commute for a job.
+
+## Section 3
+
+Problem 1: Investing the Data
+
+```{r}
+
+zerocommute <- sum(is.na(acs$TRANTIME))
+percentzerocommute <- zerocommute / nrow(acs) * 100
+
+zerocommute
+percentzerocommute
+
+acs |>
+  filter(is.na(TRANTIME)) |>
+  count(EMPSTAT) |>
+  mutate(pct = round(n / sum(n) * 100, 1))
+
+
+```
+
+There are 2,062,945 who have TRANTIME = 0, meaning that this would be about 60.27% of the total population of the dataset. If we break this down by employment status we can see that the most zero commute people are actually not in the labor force, as we see that the majority (almost 58%) are in EMPSTAT Category 3. This makes me think about common groups of people, such as students, unemployed individuals, and people who are retired who would fall into these categories.
+
+Question 2: Make your decision
+
+```{r}
+commuters <- acs |>
+  filter(EMPSTAT == 1,         
+         !is.na(TRANTIME),     
+         TRANTIME > 0)  
+```
+
+I created the criteria so it limited it to employed people with non-missing and positive commute times. The people who are not in the labor force or unemployed do not have commute times that would matter to us while the people who have zero minute commutes would likely reflect workers rather than commuters. By doing this I can make sure that my analysis reflects the actual behavior of commuters
+
+Problem 3:
+
+```{r}
+nrow(commuters)
+min(commuters$TRANTIME)
+
+```
+
+There are 1,359,943 observations with the new minimum commute time being 1 minute. This makes sense since I eliminated the possibility of zero minute commute times from being included.
+
+Problem 4:
+
+```{r}
+commuters_table <- data.frame(
+  Variable = c("Commute Time (mins)"),
+  
+  N = c(sum(!is.na(commuters$TRANTIME))),
+  
+  Mean = c(mean(commuters$TRANTIME)),
+  
+  SD = c(sd(commuters$TRANTIME)),
+  
+  Min = c(min(commuters$TRANTIME)),
+  
+  Max = c(max(commuters$TRANTIME))
+)
+
+statsroundedcommuters <- commuters_table
+statsroundedcommuters[, -1] <- round(commuters_table[, -1], 2)
+
+knitr::kable(statsroundedcommuters,
+             caption = "Table 2: Summary Statistics for Commuters Subset")
+```
