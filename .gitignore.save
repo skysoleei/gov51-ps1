@@ -1,0 +1,11 @@
+# Raw data (do not commit)
+data/raw/*
+!data/raw/README.md
+
+# OS junk
+.DS_Store
+
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
